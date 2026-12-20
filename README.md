@@ -1,94 +1,61 @@
-# BiTrans — 免费实时双语语音翻译 (Android)
+# BiTrans 中日课堂版 · Android arm64-v8a
 
-> 🌐 **[在线宣传页](https://samge0.github.io/BiTrans/)** — 工作链路、实测数据、特性总览一页看懂
->
-> ⬇ **[下载 APK（推荐）](https://github.com/Samge0/BiTrans/releases/latest)** — 到 [Releases](https://github.com/Samge0/BiTrans/releases) 页下载 CI 签名的 APK 直接安装（如 `BiTrans-v1.3.2-arm64.apk`，约 58MB），无需自己编译。新版本由 tag 自动触发构建。
+基于 [Samge0/BiTrans 1.4.9](https://github.com/Samge0/BiTrans/tree/0767889d65dc16f9ca7a324144eb51a349428ed9) 修改。开发分支为 `feature/zh-ja-live`。保留 Apache-2.0 的 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和第三方声明。APK 也附带许可与变更说明，模型按各自条款使用。
 
-开源技术栈实现的实时语音翻译客户端，配合 Hilokal 等语言陪练 App 使用：
-麦克风持续监听 → silero VAD 自动断句 → SenseVoice 离线识别（中/英/日/韩/粤）→ 翻译 → 双语字幕 + 可选朗读。
+## 小米 10S 快速开始
 
-| 视频 1 | 视频 2 |
-| --- | --- |
-| https://github.com/user-attachments/assets/0f0f1f87-9aeb-4b97-961f-8042709fca10 | https://github.com/user-attachments/assets/b0d6c2e6-5776-4120-ab91-03810f7e995e |
+1. 打开 [Classroom APK 构建记录](https://github.com/Maxlife-God/BiTrans/actions/workflows/classroom.yml)，选择本分支最近一次成功构建，登录后下载并解压 Artifacts 里的 **BiTrans-arm64-v8a**，安装其中的 APK。应用名为「BiTrans 中日」，包名为 `com.samge.bitrans.zhja`。可与上游版并存，历史、设置、模型目录彼此独立。
+2. 联网首次下载约 240 MB 的 SenseVoice int8、词表与 Silero VAD。进入设置，确认「翻译方向 → 中日双向互译」和「翻译引擎 → ML Kit」，按右上角「保存」。此操作会用固定短句自测两个方向，等待语言包下载并确认两边都有译文。中文目标使用 zh，LLM 明确要求简体中文。
+3. 开启飞行模式，用麦克风依次说「今天我们学习日语口译」和「今日は通訳の練習をします」，两句间留约 1.5 秒。应分别看到日文和中文译文。录音期间先显示临时字幕，断句后修订。点停止，等最后一段识别完成，再确认保存到历史。
+4. 如需单向翻译，选择固定目标，再选择自动或固定源语言。朗读默认关闭。悬浮字幕、通知栏、历史记录、系统播放声、LibreTranslate 与 OpenAI 兼容文本接口仍可使用。系统播放声须 Android 10 以上且播放应用允许采集。
+5. 课堂前允许麦克风和通知，按需允许悬浮窗。建议在小米系统中允许后台运行、将省电策略设为无限制，并提前试一次锁屏及切换应用。前台服务不能保证系统永远不回收进程，其他应用占用麦克风也可能导致静音。长课可课间停止保存一次。
 
+**离线条件**　设备要能完成 ML Kit 模型下载。尤其是缺少可用 Google 服务的国行系统，请先做上述断网检查。失败时不会自动切到云端。默认不使用付费服务，音频在本机识别。主动选择网络翻译引擎会把字幕文本（含临时字幕）发送给所选服务，LLM 历史标题和问答也可能发送文本。不要在未获许可时外发课堂内容。密钥由设置输入，不随配置导出。[ML Kit 非英语语言间经英语中转](https://developers.google.com/ml-kit/language/translation)，术语、敬语和专名需复核。
 
-## 技术栈与许可证
+## 语音识别高级设置
 
-| 组件 | 作用 | 许可证 |
-|---|---|---|
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v1.13.8 | 端侧推理引擎 (ONNX Runtime) | Apache-2.0 |
-| SenseVoice int8 (FunAudioLLM) | 离线 ASR，五语自动判别 | 模型许可(基于FunASR, 推理使用无限制) |
-| silero-vad | 语音活动检测/断句 | CC BY 4.0 (代码 MIT) |
-| ML Kit Translation / LibreTranslate / 任意 OpenAI 兼容 LLM | 文本翻译（三引擎可切换） | 免费使用 / AGPL-3.0 / 自托管 |
+修改后保存，下次监听生效。点「恢复识别默认值」可重置四项参数，语种范围由翻译方向控制。
 
-**费用：0 元。** ASR 完全离线；翻译层默认尝试 ML Kit 离线包（需谷歌服务），也可切换到自托管 LibreTranslate 或局域网 LLM（如 vLLM qwen），彻底无 API 费用。
+| 参数 | 默认 | 可调范围 | 如何调整 |
+|---|---:|---:|---|
+| 灵敏度 | 55（阈值 0.45） | 30–70 | 轻声漏字调高，教室噪声引起误触发调低 |
+| 静音断句 | 1000 ms | 600–1600 ms | 长句停顿试 1200，快速轮流对话试 600–800 |
+| 最长单段 | 20 s | 15–25 s | 长句预览变慢、发热时先试 15 |
+| 最短语音 | 160 ms | 80–400 ms | 「はい」「嗯」漏掉可试 120，误收杂音时增加 |
 
-## 构建与安装
+双向模式使用 SenseVoice 多语自动识别，结合假名、部分简体特征、模型语言标签和本次会话已确认的上下文，将**翻译方向**限定为中日两种。没有修改模型词表或限制声学解码。纯汉字人名、英语缩写和混合句可能判错。一段只选一个方向，不能分离同时说话的人。快速换人时短停顿可能合并，临时字幕方向也可能随内容修正。
 
-> 💡 **大多数用户不需要自己编译。** 直接到 [Releases](https://github.com/Samge0/BiTrans/releases) 页下载最新 APK（CI 签名，push tag `v*` 自动构建），手机安装即可。
+## 源码分析与修改
 
-```bash
-# 前置: JDK 17+, Android SDK (platform 35, build-tools 35)
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
+- 原版麦克风或系统播放声经 MicListener 转为 16 kHz 单声道。采集线程运行 VAD，ViewModel 发起后台识别，翻译另走 IO，Compose、浮窗和通知订阅结果。原版已经异步，源码没有证明翻译期间麦克风必然停止。
+- 旧版 250 ms 静音即可闭合，取段还要等 8 个窗口且不能处于下一段讲话中。8 秒强制提交会把前导静音计入，截去已提交部分后又有 350 和 300 ms 两道长度过滤。停止时未提交的尾段直接消失。上述路径会造成等待、提前切分或漏掉短尾音。
+- 每次录音独立创建和释放 VAD。使用固定容量 FloatArray 环形缓存，按采样数计时，检测到语音才开始分段。补约 400 ms 前音，闭合后保留约 300 ms 尾音。连续讲话到上限强制切分，下一段最多带 320 ms 重叠，仅在重叠处移除 2–5 个相同前后缀字符。刻意重复的词仍可能误删。
+- 采集缓冲扩大到至少 1 秒，系统音频跨块重采样保留位置余量。识别按提交顺序单消费者处理，繁忙时跳过预览。预览从约 1.2 秒开始，长段降低频率。模型加载、替换和解码共用锁。翻译最多两项并发，过期预览不能覆盖新字幕。若积压达到 32 项则提示并停止采集、处理已收语音，避免无限占用内存。
+- 停止时提交已触发 VAD 的尾段，等识别队列排空，再等译文最多 8 秒。超时可先保存原文。取消原版最近 200 条限制，浮窗只取最近 10 条。未保存的字幕仍在内存中，强杀应用会丢失。未达到最短语音门限的声音仍可能被滤掉。
 
-AAR 已内置 arm64-v8a/armeabi-v7a/x86/x86_64 全 ABI 的 onnxruntime。
+## 可选 ASR 评估
 
-## 使用
+语音识别和文本翻译分别配置。本版只集成 [SenseVoice int8](https://github.com/FunAudioLLM/SenseVoice)，未引入第二套推理库或云端语音接口。以下是针对骁龙 870 长课的工程判断，未在该芯片实测。
 
-### 语音房（Hilokal 等）正确姿势 ⭐
-
-Android 系统规则：前台应用开麦时，后台应用的麦克风会被静音（不可绕过）。因此：
-
-- **听对方说话**：手机**外放**（不戴耳机）、自己**不开麦** → BiTrans 麦克风模式持续翻译对方人声
-- **自己说话**：开麦的瞬间 BiTrans 自动暂停并提示，说完关麦自动恢复
-- 若目标 App 把语音房标记为通话类音频，「手机播放声」模式也无法捕获（系统反窃听红线）；此模式对视频/播客/网课等普通媒体播放始终有效
-
-### 基本流程
-
-1. 首启点「下载模型」(~240MB，hf-mirror 优先，失败自动回退 HuggingFace/GitHub)
-2. 设置目标语言与翻译引擎
-3. 点「开始同传」→ 切到目标 App，双语字幕实时显示（悬浮窗/通知栏）
-4. 点「停止」自动保存本次记录到历史
-
-## 目录结构
-
-```
-app/src/main/java/com/samge/bitrans/
-├── core/       AsrEngine(MicListener/ModelStore)  sherpa-onnx 封装
-├── translate/  Engines(MlKit/LibreTranslate/LLM) + TranslateConfig
-├── listen/     ListenService 前台保活
-├── data/       Caption 数据模型
-├── ui/         Compose 界面 + MainViewModel
-└── MainActivity.kt
-```
-
-## 调研结论（为什么是这套）
-
-深度调研过的替代方案：
-- **Vosk**：纯离线 ASR 可用，但中文/韩文识别质量与标点/ITN 明显弱于 SenseVoice，无多语自动判别
-- **whisper.cpp / whisper-streaming**：质量好但中端手机 RTF>1（实时性不够），流式方案复杂
-- **sherpa-onnx 内置流式 zipformer 双语模型**：仅 zh-en，体积更大，无日韩
-- **sherpa-onnx NLLB/OpusMT 离线翻译**：**已在 v1.13.x 移除**（Kotlin API 无 Translator 类），故翻译层采用 ML Kit/LibreTranslate/LLM 三引擎抽象
-- **Mozilla Bergamot (firefox-translations)**：Android 集成仅面向 GeckoView，独立接入成本过高
-
-最终链路在 Windows 桌面端已做 E2E 冒烟验证（RTF 0.12-0.14，五语识别全对，VAD 58ms 断句）。
-
-## 已完成的真实验证（2026-09-20）
-
-| 验证项 | 结果 |
+| 候选 | 取舍 |
 |---|---|
-| SenseVoice int8 五语识别（官方 test_wavs） | zh/en/ja/ko/yue 全部正确，含标点+ITN 数字 |
-| 解码延迟 | RTF 0.12–0.14（8 倍实时，CPU 单线程） |
-| silero VAD 断句 | 58ms 完成 zh.wav 分段，起点 0.73s 精准 |
-| hf-mirror 镜像散文件 | model.int8.onnx 239,233,841B 与官方 tar.bz2 内容一致 |
-| mirror 版 silero v5 | sherpa-onnx 加载+断句正常（备选源） |
-| gradle assembleDebug | BUILD SUCCESSFUL，产出 app-debug.apk (99.9MB, arm64+armv7) |
+| [Whisper Base 多语](https://github.com/openai/whisper) | 约 7400 万参数，可用 [whisper.cpp 整数量化](https://github.com/ggml-org/whisper.cpp#quantization) 离线运行。若日语错字仍多，优先比较该模型。自回归解码和反复预览会增加负载，不保证优于现有模型。 |
+| Whisper Small 多语 | 约 2.44 亿参数。可量化，持续推理的内存、耗电和热降频风险更高。适合先测最终句复核。两种 Whisper 均需多语版，不能选 .en。 |
+| [OpenAI 语音转文字](https://developers.openai.com/api/docs/guides/speech-to-text) | 需联网、上传音频并按服务计费，网络延迟影响实时性。与现有文本 LLM 接口独立，不用于默认课堂模式。 |
+| [Qwen3-ASR 0.6B](https://github.com/QwenLM/Qwen3-ASR) | 支持中日语。Android 量化部署、峰值内存、持续功耗仍需验证，暂不引入。 |
 
-## 已知边界
+评估替换时建议用同一批获准使用的课堂录音对照中日字符错误率、漏句率、方向正确率、译文延迟和 45 分钟后的温度、电量、内存与识别积压。桌面速度无法推算手机续航。
 
-- ML Kit 翻译需要 Google Play Services；无 GMS 设备请切换 LibreTranslate 或 LLM 引擎
-- LLM 引擎默认指向 `http://192.168.50.48:16868/v1`（LAN vLLM 别名，401 需在设置里填 key）
-- 首次模型下载约 240MB，下载源已按 hf-mirror → huggingface → github 顺序容错
+## 构建和覆盖升级
 
+JDK 17、Android SDK 35、Build Tools 35.0.0。执行 `./gradlew testDebugUnitTest assembleRelease`。推送本分支代码会自动测试、打包、用 apksigner 验签并上传 APK。仅修改 Markdown 不触发。后续版本保持包名和同一签名、递增 versionCode（当前 27）。签名证书 SHA-256 为 `3a47c03a52403d54100e3b2587f0c4bdee0ad7865a1fc295c3af429cdda3689a`。
+
+CI 使用 KEYSTORE_BASE64、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD 四项 Actions Secrets。本机构建使用已忽略的 app/bitrans-release.jks 和 .secrets 目录。请将二者加密离线备份，不要提交到 Git。其他 Fork 需配置自己的签名。
+
+## 本版验证与限制
+
+- Android JVM 测试覆盖方向、短句与混合文本、环形缓存跨圈、自然收尾、停止与去重、设置导入，以及上游聊天回归。构建可查 [Actions](https://github.com/Maxlife-God/BiTrans/actions/runs/50639925875)。
+- 桌面 Python 使用 sherpa-onnx 1.13.8、官方 Silero 643854 字节模型，以及 SenseVoice int8 2024-07-17。中文用本机合成「今天我们学习日语口译」，日语用模型的 test_wavs/ja.wav。16 kHz 单声道，去首尾静音后以 512 样本为一帧送入 VAD。
+- 分别对中文、日语各重复同一句，中间插入 400、650、850、1300 ms 静音。旧 VAD 参数四次均切为两段，新参数前三次为一段，最后一次为两段。这是 VAD 参数对照，不代表整个旧版 APK 的行为。中日换人间隔 850 ms 时默认合并，调到 600 ms 后分开；300 ms 和 650 ms 换人仍会合并。
+- 将中文、1.3 秒间隔、日语和尾部静音组成一组，不重建 VAD，连续输入 157 组共 1803.616 秒音频。桌面离线识别得到 157 个中文标签和 157 个日语标签，均有文本。这是加速重复样本检查，不代表 314 个独立句子的准确率，也没有运行 Android 翻译、队列或界面。
+- 尚需在小米 10S 检查教室远场噪声、长日语句子、断网翻译、切后台和锁屏、播放声、浮窗、超过 200 条后保存与重开、发热及电耗。建议同一段内容分别用 800、1000、1200 ms 比较漏句和确认延迟。
