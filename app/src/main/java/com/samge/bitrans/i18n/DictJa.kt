@@ -85,12 +85,12 @@ internal val DictJa: Map<String, String> = mapOf(
     "可拖动 · 点按折叠" to "ドラッグ可 · タップで折りたたみ",
     "系统限制了侧载应用的浮窗权限，按品牌解锁：\n" +
         "OPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n" +
-        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
         "其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n" +
         "未解锁时开启监听，字幕将显示在通知栏（下拉可见）" to
         "システムがサイドロードアプリのオーバーレイを制限しています。ブランド別の解除方法：\n" +
             "OPPO/OnePlus：アプリ権限設定ページ右上の「検証」をタップして制限を解除\n" +
-            "Xiaomi/Redmi：開発者向けオプションで「USB デバッグ（セキュリティ設定）」を有効化し、PC で adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow を実行\n" +
+            "Xiaomi/Redmi：開発者向けオプションで「USB デバッグ（セキュリティ設定）」を有効化し、PC で adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow を実行\n" +
             "その他：設定→アプリ→BiTrans→ポップアップ表示を許可\n" +
             "解除できない場合は通知シェードに字幕が表示されます（下にスワイプ）",
     "显示行数（原文+译文为一组）" to "表示行数（原文+訳文で1組）",

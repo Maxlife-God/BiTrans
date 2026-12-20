@@ -19,7 +19,7 @@ object TranslateConfig {
     fun engineKind(ctx: Context): String = prefs(ctx).getString("engine", "mlkit") ?: "mlkit"
     fun setEngineKind(ctx: Context, v: String) = prefs(ctx).edit().putString("engine", v).apply()
 
-    fun targetLang(ctx: Context): String = prefs(ctx).getString("target", "en") ?: "en"
+    fun targetLang(ctx: Context): String = prefs(ctx).getString("target", "zh-ja") ?: "zh-ja"
     fun setTargetLang(ctx: Context, v: String) = prefs(ctx).edit().putString("target", v).apply()
 
     /** source language: "auto" (SenseVoice detected) or a TargetLang code */

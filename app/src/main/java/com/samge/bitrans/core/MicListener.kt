@@ -12,7 +12,7 @@ class MicListener(
     private val settings: SpeechSettings,
     private val onError: (String) -> Unit,
     private val onSegment: (samples: FloatArray, overlap: Boolean) -> Unit,
-    private val onPartial: (samples: FloatArray) -> Unit = {},
+    private val onPartial: (samples: FloatArray, overlap: Boolean) -> Unit,
     private val onPartialLevel: (level: Float) -> Unit = {},
     /** called when the mic is silenced by the system (concurrent capture) or fails to open */
     private val onSilenced: () -> Unit = {},
@@ -152,7 +152,7 @@ class MicListener(
                         submit(forced = true)
                         vad.reset()
                     }
-                    else -> audio.preview()?.let(onPartial)
+                    else -> audio.preview()?.let { onPartial(it, audio.overlap) }
                 }
             }
         } finally {

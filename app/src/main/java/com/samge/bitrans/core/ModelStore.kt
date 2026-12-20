@@ -70,7 +70,7 @@ object ModelStore {
             val targets = listOf(
                 Triple(File(dir, "model.int8.onnx"), FILES[0], 239_233_841L),
                 Triple(File(dir, "tokens.txt"), FILES[1], 315_894L),
-                Triple(vadModelFile(ctx), Src(listOf(VAD_HFM, VAD_HF, VAD_GH)), 643_854L),
+                Triple(vadModelFile(ctx), Src(listOf(VAD_GH, VAD_HFM, VAD_HF)), 643_854L),
             )
             val total = targets.sumOf { it.third }
             var done = targets.sumOf { if (it.first.exists()) it.first.length() else 0L }

@@ -800,12 +800,12 @@ private fun SettingsPane(vm: MainViewModel, cur: AppSettings, onEdits: (AppSetti
             if (target == BILINGUAL) {
                 Text("自动识别，翻译方向限定为中文 ⇄ 日语。选择下方目标可恢复单向。", fontSize = 12.sp)
             } else {
-            Text(t("源语言（说出来的话）"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            FlowChips(
-                listOf("auto" to t("自动")) + TargetLang.entries.map { it.code to t(it.display) },
-                source,
-            ) { source = it }
+                Text(t("源语言（说出来的话）"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                FlowChips(
+                    listOf("auto" to t("自动")) + TargetLang.entries.map { it.code to t(it.display) },
+                    source,
+                ) { source = it }
             }
             Spacer(Modifier.height(8.dp))
             Text(t("目标语言（翻译成）"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -982,7 +982,7 @@ private fun SettingsPane(vm: MainViewModel, cur: AppSettings, onEdits: (AppSetti
             if (!canDraw) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    t("系统限制了侧载应用的浮窗权限，按品牌解锁：\nOPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n未解锁时开启监听，字幕将显示在通知栏（下拉可见）"),
+                    t("系统限制了侧载应用的浮窗权限，按品牌解锁：\nOPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n未解锁时开启监听，字幕将显示在通知栏（下拉可见）"),
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.error,
                     lineHeight = 14.sp,

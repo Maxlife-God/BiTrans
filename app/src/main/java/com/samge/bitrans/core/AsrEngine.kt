@@ -22,8 +22,6 @@ object AsrEngine {
     @Volatile private var recognizer: OfflineRecognizer? = null
     @Volatile private var currentLangKey: String = "auto"
     private val lock = Any()
-    /** serializes native decode calls (partial/final coroutines race otherwise) */
-    private val decodeLock = lock
 
     fun ready(ctx: Context): Boolean = ModelStore.asrReady(ctx)
 
@@ -37,7 +35,7 @@ object AsrEngine {
      * All decodes are serialized on this monitor.
      */
     fun decode(ctx: Context, samples: FloatArray, langHint: String = "auto"): Pair<String, String> {
-        synchronized(decodeLock) {
+        synchronized(lock) {
             val rec = getRecognizer(ctx, langHint)
             val stream = rec.createStream()
             try {
@@ -77,8 +75,7 @@ object AsrEngine {
                 ),
             )
             val r = OfflineRecognizer(assetManager = null, config = config)
-            // publish NEW instance BEFORE releasing the old one: an in-flight
-            // decode may still hold a reference, and releasing under it crashes natively.
+            // Decode and model replacement share the same monitor.
             val old = recognizer
             recognizer = r
             currentLangKey = key
@@ -90,10 +87,6 @@ object AsrEngine {
 
     /** Pre-warm in background (called when listening starts / source lang changes). */
     fun warmUp(ctx: Context, langHint: String) {
-        synchronized(lock) {
-            val key = if (langHint == "auto" || langHint.isBlank()) "auto" else langHint
-            if (currentLangKey == key && recognizer != null) return
-        }
         Thread {
             try { getRecognizer(ctx, langHint) } catch (t: Throwable) {
                 Log.e(TAG, "warmUp failed", t)

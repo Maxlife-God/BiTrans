@@ -77,12 +77,12 @@ internal val DictZhTw: Map<String, String> = mapOf(
     "可拖动 · 点按折叠" to "可拖動 · 點按摺疊",
     "系统限制了侧载应用的浮窗权限，按品牌解锁：\n" +
         "OPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n" +
-        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
         "其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n" +
         "未解锁时开启监听，字幕将显示在通知栏（下拉可见）" to
         "系統限制了側載應用的浮窗權限，按品牌解鎖：\n" +
             "OPPO/一加：應用權限設定頁右上角點「驗證」，通過後解除所有限制\n" +
-            "小米/紅米：開發者選項開「USB 偵錯(安全設定)」後電腦執行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+            "小米/紅米：開發者選項開「USB 偵錯(安全設定)」後電腦執行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
             "其他：設定→應用→BiTrans→懸浮視窗/背景彈出介面 允許\n" +
             "未解鎖時開啟監聽，字幕將顯示在通知欄（下拉可見）",
     "显示行数（原文+译文为一组）" to "顯示行數（原文+譯文為一組）",

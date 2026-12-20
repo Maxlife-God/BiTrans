@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import android.util.Log
 import android.widget.Toast
 import java.util.Locale
@@ -246,7 +247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             settings = _settings.value.speech,
             onError = ::captureError,
             onSegment = { samples, overlap -> enqueue(samples, false, overlap) },
-            onPartial = { enqueue(it, true, false) },
+            onPartial = { samples, overlap -> enqueue(samples, true, overlap) },
             onPartialLevel = { _level.value = it },
             onSilenced = {
                 _status.value = I18n.t(ctx(), "未采集到播放声。请先用浏览器播放任意视频测试：若视频能出字幕而语音房不能，说明 Hilokal 的声音被标记为通话类（系统禁止捕获，需换方案）")
@@ -296,7 +297,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 settings = _settings.value.speech,
                 onError = ::captureError,
                 onSegment = { samples, overlap -> enqueue(samples, false, overlap) },
-                onPartial = { enqueue(it, true, false) },
+                onPartial = { samples, overlap -> enqueue(samples, true, overlap) },
                 onPartialLevel = { _level.value = it },
                 onSilenced = {
                     _status.value = I18n.t(ctx(), "麦克风被前台应用占用（你开了语音房麦克风）。语言房正确姿势：手机外放 + 听对方时关自己的麦，BiTrans 会自动恢复翻译对方的声音")
@@ -356,7 +357,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private lateinit var work: Channel<Work>
     private lateinit var worker: kotlinx.coroutines.Job
     private val backlog = AtomicInteger()
-    private var stopping = false
+    private val translations = kotlinx.coroutines.sync.Semaphore(2)
+    @Volatile private var stopping = false
     private var failure: String? = null
 
     private fun captureError(message: String) {
@@ -444,12 +446,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val skip = effectiveSource == targetCode ||
                 (effectiveSource == "yue" && targetCode == "zh") ||
                 (effectiveSource == "zh" && targetCode == "yue")
-            val result = if (skip) Result.success(cap.source) else engine.translate(cap.source, effectiveSource, targetCode)
+            val result = if (skip) Result.success(cap.source) else translations.withPermit {
+                // Slow model downloads or network requests must not start an
+                // unlimited number of translators for superseded previews.
+                if (isPartial && _captions.value.firstOrNull() !== cap) return@launch
+                engine.translate(cap.source, effectiveSource, targetCode)
+            }
             val translated = result.getOrDefault("")
             captionsMutex.withLock {
                 // STALE-WRITE GUARD: for partials, the provisional slot may already
                 // hold a DIFFERENT utterance (a final landed meanwhile) — only
                 // write back if the slot still shows this partial's source text.
+                if (_captions.value.none { it === cap }) return@launch
                 val updated = _captions.value.map {
                     val slotMatches = when {
                         isPartial && cap.id == PROVISIONAL_ID ->

@@ -2,6 +2,7 @@ name: Classroom APK
 on:
   push:
     branches: [feature/zh-ja-live]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +17,8 @@ jobs:
           java-version: '17'
           cache: gradle
       - run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Summarize tests
+        run: grep '<testsuite ' app/build/test-results/testDebugUnitTest/*.xml
       - name: Build and verify signed APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

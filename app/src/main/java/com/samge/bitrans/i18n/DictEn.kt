@@ -84,12 +84,12 @@ internal val DictEn: Map<String, String> = mapOf(
     "可拖动 · 点按折叠" to "Draggable · Tap to collapse",
     "系统限制了侧载应用的浮窗权限，按品牌解锁：\n" +
         "OPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n" +
-        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
         "其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n" +
         "未解锁时开启监听，字幕将显示在通知栏（下拉可见）" to
         "The system restricts overlay permission for sideloaded apps. Unlock by brand:\n" +
             "OPPO/OnePlus: tap \"Verify\" at the top-right of the app permission page to lift all restrictions\n" +
-            "Xiaomi/Redmi: enable \"USB debugging (Security settings)\" in Developer options, then run: adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+            "Xiaomi/Redmi: enable \"USB debugging (Security settings)\" in Developer options, then run: adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
             "Others: Settings → Apps → BiTrans → allow Display pop-up windows\n" +
             "If unlocked is impossible, captions appear in the notification shade (swipe down)",
     "显示行数（原文+译文为一组）" to "Visible lines (source+target as one pair)",

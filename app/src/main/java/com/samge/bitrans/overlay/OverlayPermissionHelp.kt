@@ -10,7 +10,7 @@ import android.provider.Settings
  * (Security dialog: "App restricted from using the Display over other apps permission").
  *
  * Standard escape hatch: grant SYSTEM_ALERT_WINDOW via appops from adb:
- *   adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow
+ *   adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow
  * After that Settings.canDrawOverlays() returns true on MIUI/HyperOS and the
  * overlay works without touching the blocked UI toggle.
  *
@@ -20,8 +20,8 @@ import android.provider.Settings
  * plus 家人的"锁定浮窗"…但最可靠仍是 appops。
  */
 object OverlayPermissionHelp {
-    const val PACKAGE = "com.samge.bitrans"
-    const val ADB_COMMAND = "adb shell appops set $PACKAGE SYSTEM_ALERT_WINDOW allow"
+    val PACKAGE = com.samge.bitrans.BuildConfig.APPLICATION_ID
+    val ADB_COMMAND = "adb shell appops set $PACKAGE SYSTEM_ALERT_WINDOW allow"
 
     fun canDraw(ctx: Context): Boolean = Settings.canDrawOverlays(ctx)
 

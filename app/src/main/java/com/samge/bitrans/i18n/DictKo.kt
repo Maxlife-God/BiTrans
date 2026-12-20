@@ -84,12 +84,12 @@ internal val DictKo: Map<String, String> = mapOf(
     "可拖动 · 点按折叠" to "드래그 가능 · 탭하여 접기",
     "系统限制了侧载应用的浮窗权限，按品牌解锁：\n" +
         "OPPO/一加：应用权限设置页右上角点「验证」，通过后解除所有限制\n" +
-        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow\n" +
+        "小米/红米：开发者选项开「USB 调试(安全设置)」后电脑执行 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow\n" +
         "其他：设置→应用→BiTrans→悬浮窗/后台弹出界面 允许\n" +
         "未解锁时开启监听，字幕将显示在通知栏（下拉可见）" to
         "시스템이 사이드로드 앱의 오버레이를 제한합니다. 브랜드별 해제 방법:\n" +
             "OPPO/OnePlus: 앱 권한 설정 페이지 우측 상단의 \"인증\"을 탭하여 제한 해제\n" +
-            "Xiaomi/Redmi: 개발자 옵션에서 \"USB 디버깅(보안 설정)\" 활성화 후 PC에서 adb shell appops set com.samge.bitrans SYSTEM_ALERT_WINDOW allow 실행\n" +
+            "Xiaomi/Redmi: 개발자 옵션에서 \"USB 디버깅(보안 설정)\" 활성화 후 PC에서 adb shell appops set com.samge.bitrans.zhja SYSTEM_ALERT_WINDOW allow 실행\n" +
             "기타: 설정→앱→BiTrans→팝업 표시 허용\n" +
             "해제하지 못한 경우 알림 패널에 자막이 표시됩니다 (아래로 스와이프)",
     "显示行数（原文+译文为一组）" to "표시 줄 수 (원문+번역 한 쌍)",

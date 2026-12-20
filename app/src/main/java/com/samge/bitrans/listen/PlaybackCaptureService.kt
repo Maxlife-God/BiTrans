@@ -83,7 +83,7 @@ class PlaybackCaptureService : Service() {
             val record = try {
                 AudioRecord.Builder()
                     .setAudioFormat(format)
-                    .setBufferSizeInBytes(maxOf(minBuf, 16384))
+                    .setBufferSizeInBytes(maxOf(minBuf, captureRate * 2))
                     .setAudioPlaybackCaptureConfig(config)
                     .build()
             } catch (t: Throwable) {
@@ -184,9 +184,11 @@ class PlaybackCaptureService : Service() {
                     var out = 0
                     while (out < window) {
                         if (rawPos >= rawLen) {
+                            rawPos -= rawLen // carry resampling overshoot across blocks
                             rawLen = rec.read(raw, 0, raw.size)
-                            rawPos = 0
-                            if (rawLen <= 0) break
+                            if (rawLen < 0) return@lambda -1
+                            if (rawLen == 0) break
+                            if (rawPos >= rawLen) continue
                         }
                         pcmBuf[out++] = raw[rawPos]
                         val adv = step + frac
