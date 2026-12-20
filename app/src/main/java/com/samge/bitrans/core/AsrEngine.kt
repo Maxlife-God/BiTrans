@@ -8,7 +8,6 @@ import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
-import com.k2fsa.sherpa.onnx.TenVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
@@ -21,11 +20,10 @@ object AsrEngine {
     private const val TAG = "AsrEngine"
 
     @Volatile private var recognizer: OfflineRecognizer? = null
-    @Volatile private var vad: Vad? = null
     @Volatile private var currentLangKey: String = "auto"
     private val lock = Any()
     /** serializes native decode calls (partial/final coroutines race otherwise) */
-    private val decodeLock = Any()
+    private val decodeLock = lock
 
     fun ready(ctx: Context): Boolean = ModelStore.asrReady(ctx)
 
@@ -39,8 +37,8 @@ object AsrEngine {
      * All decodes are serialized on this monitor.
      */
     fun decode(ctx: Context, samples: FloatArray, langHint: String = "auto"): Pair<String, String> {
-        val rec = getRecognizer(ctx, langHint)
         synchronized(decodeLock) {
+            val rec = getRecognizer(ctx, langHint)
             val stream = rec.createStream()
             try {
                 stream.acceptWaveform(samples, 16000)
@@ -58,7 +56,7 @@ object AsrEngine {
      * Recognizer is built per language mode; switching source-language setting
      * triggers an async rebuild (model load takes a few seconds, done off-thread).
      */
-    fun getRecognizer(ctx: Context, langHint: String = "auto"): OfflineRecognizer {
+    private fun getRecognizer(ctx: Context, langHint: String = "auto"): OfflineRecognizer {
         val key = if (langHint == "auto" || langHint.isBlank()) "auto" else langHint
         recognizer?.let { if (currentLangKey == key) return it }
         synchronized(lock) {
@@ -107,34 +105,18 @@ object AsrEngine {
         }
     }
 
-    fun getVad(ctx: Context): Vad {
-        vad?.let { return it }
-        synchronized(lock) {
-            vad?.let { return it }
-            val cfg = VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = ModelStore.vadModelFile(ctx).absolutePath,
-                    threshold = 0.5f,
-                    minSilenceDuration = 0.25f,
-                    minSpeechDuration = 0.25f,
-                ),
-                sampleRate = 16000,
-            )
-            val v = Vad(assetManager = null, config = cfg)
-            vad = v
-            return v
-        }
-    }
-
-    fun vadWindowSize(ctx: Context): Int = 512
-
-    fun shutdown() {
-        synchronized(lock) {
-            recognizer?.release()
-            recognizer = null
-            // VAD has no release in kotlin api; drop reference
-            vad = null
-        }
-        Log.i(TAG, "ASR engine shut down")
-    }
+    // One detector per recording. Never share native time offsets across sessions.
+    fun createVad(ctx: Context, settings: SpeechSettings) = Vad(
+        assetManager = null,
+        config = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = ModelStore.vadModelFile(ctx).absolutePath,
+                threshold = settings.threshold,
+                minSilenceDuration = settings.silence / 1000f,
+                minSpeechDuration = settings.minimum / 1000f,
+                maxSpeechDuration = 30f,
+            ),
+            sampleRate = 16000,
+        )
+    )
 }

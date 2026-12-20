@@ -209,7 +209,7 @@ class LlmEngine(
     private fun trimSlash(s: String) = s.trimEnd('/')
 
     private fun nameOf(code: String) = when (code) {
-        "zh" -> "Chinese"; "en" -> "English"; "ja" -> "Japanese"
+        "zh" -> "Simplified Chinese"; "en" -> "English"; "ja" -> "Japanese"
         "ko" -> "Korean"; "yue" -> "Cantonese"; else -> code
     }
 

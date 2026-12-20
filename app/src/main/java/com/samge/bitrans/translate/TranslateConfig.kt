@@ -1,6 +1,7 @@
 package com.samge.bitrans.translate
 
 import android.content.Context
+import com.samge.bitrans.core.SpeechSettings
 import android.content.SharedPreferences
 
 /**
@@ -11,6 +12,9 @@ object TranslateConfig {
     private const val PREFS = "bistrans"
 
     private fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun speech(ctx: Context) = SpeechSettings.read(org.json.JSONObject(prefs(ctx).getString("speech", "{}") ?: "{}"))
+    fun setSpeech(ctx: Context, s: SpeechSettings) = prefs(ctx).edit().putString("speech", s.json().toString()).apply()
 
     fun engineKind(ctx: Context): String = prefs(ctx).getString("engine", "mlkit") ?: "mlkit"
     fun setEngineKind(ctx: Context, v: String) = prefs(ctx).edit().putString("engine", v).apply()
@@ -59,7 +63,7 @@ object TranslateConfig {
     fun overlayAlpha(ctx: Context): Int = prefs(ctx).getInt("overlay_alpha", 60) // % opacity of bg
     fun setOverlayAlpha(ctx: Context, v: Int) = prefs(ctx).edit().putInt("overlay_alpha", v).apply()
 
-    fun ttsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("tts", true)
+    fun ttsEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("tts", false)
     fun setTtsEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit().putBoolean("tts", v).apply()
 
     /** master switch: whether to translate at all (some users only want originals) */

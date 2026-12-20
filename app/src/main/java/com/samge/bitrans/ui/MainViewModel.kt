@@ -8,6 +8,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.samge.bitrans.core.AsrEngine
 import com.samge.bitrans.core.MicListener
+import com.samge.bitrans.core.BILINGUAL
+import com.samge.bitrans.core.Direction
+import com.samge.bitrans.core.SpeechSettings
+import com.samge.bitrans.core.trimOverlap
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import com.samge.bitrans.core.ModelStore
 import com.samge.bitrans.data.Caption
 import com.samge.bitrans.translate.TargetLang
@@ -54,11 +61,13 @@ data class AppSettings(
     val translateOn: Boolean,
     val appLang: String = "system",
     val captureMode: String = "mic",
+    val speech: SpeechSettings = SpeechSettings(),
 ) {
     /** JSON for export — deliberately excludes apiKey (security) */
     fun toJson(): String = org.json.JSONObject().apply {
         put("app", "BiTrans")
-        put("schema", 2)
+        put("schema", 3)
+        put("speech", speech.json())
         put("engineKind", engineKind)
         put("target", target)
         put("source", source)
@@ -83,6 +92,7 @@ data class AppSettings(
             return try {
                 val o = org.json.JSONObject(json)
                 if (o.optString("app") != "BiTrans") null else AppSettings(
+                    speech = SpeechSettings.read(o.optJSONObject("speech") ?: org.json.JSONObject()),
                     engineKind = o.optString("engineKind", "mlkit"),
                     target = o.optString("target", "en"),
                     source = o.optString("source", "auto"),
@@ -91,7 +101,7 @@ data class AppSettings(
                     llmModel = o.optString("llmModel", "qwen38"),
                     llmKey = "", // never imported
                     llmNoThink = o.optString("llmNoThink", "all"),
-                    tts = o.optBoolean("tts", true),
+                    tts = o.optBoolean("tts", false),
                     overlayOn = o.optBoolean("overlayOn", false),
                     overlayW = o.optInt("overlayW", 92),
                     overlayFont = o.optInt("overlayFont", 14),
@@ -230,10 +240,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sessionStartAt = System.currentTimeMillis()
         _captions.value = emptyList()
         com.samge.bitrans.overlay.OverlayService.clear()
+        beginRecognition()
         mic = MicListener(
             context = ctx(),
-            onSegment = { samples, _ -> handleSegment(samples) },
-            onPartial = { samples -> handlePartial(samples, partialCounter.get()) },
+            settings = _settings.value.speech,
+            onError = ::captureError,
+            onSegment = { samples, overlap -> enqueue(samples, false, overlap) },
+            onPartial = { enqueue(it, true, false) },
             onPartialLevel = { _level.value = it },
             onSilenced = {
                 _status.value = I18n.t(ctx(), "未采集到播放声。请先用浏览器播放任意视频测试：若视频能出字幕而语音房不能，说明 Hilokal 的声音被标记为通话类（系统禁止捕获，需换方案）")
@@ -248,16 +261,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleListening() {
         if (_listening.value) {
-            mic?.stop()
-            mic = null
-            _listening.value = false
-            _status.value = ""  // v1.4.4: keep the status row empty so capture chips stay visible
-            com.samge.bitrans.listen.ListenService.stop(ctx())
-            if (_captureMode.value == "playback") {
-                com.samge.bitrans.listen.PlaybackCaptureService.stop(ctx())
+            if (stopping) return
+            stopping = true
+            _status.value = "正在完成最后一段…"
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { mic?.stop() }
+                mic = null
+                work.close()
+                com.samge.bitrans.listen.ListenService.stop(ctx())
+                if (_captureMode.value == "playback") {
+                    com.samge.bitrans.listen.PlaybackCaptureService.stop(ctx())
+                }
+                worker.join()
+                captionsMutex.withLock {
+                    _captions.value = _captions.value.filter { it.id != PROVISIONAL_ID }
+                }
+                val done = withTimeoutOrNull(8000) { _captions.first { list -> list.none { it.pending } } }
+                _status.value = failure ?: if (done == null) "部分译文尚未返回，保存时可能只有原文" else ""
+                _listening.value = false
+                stopping = false
+                _askSaveSession.value = _captions.value.isNotEmpty()
             }
-            // ask before saving (UI shows a confirm dialog when there is content)
-            _askSaveSession.value = _captions.value.isNotEmpty()
         } else {
             // keep process alive while user switches to Hilokal
             try { com.samge.bitrans.listen.ListenService.start(ctx()) } catch (_: Exception) {}
@@ -266,10 +290,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // never merge into one saved record
             _captions.value = emptyList()
             com.samge.bitrans.overlay.OverlayService.clear()
+            beginRecognition()
             mic = MicListener(
                 context = ctx(),
-                onSegment = { samples, _ -> handleSegment(samples) },
-                onPartial = { samples -> handlePartial(samples, partialCounter.get()) },
+                settings = _settings.value.speech,
+                onError = ::captureError,
+                onSegment = { samples, overlap -> enqueue(samples, false, overlap) },
+                onPartial = { enqueue(it, true, false) },
                 onPartialLevel = { _level.value = it },
                 onSilenced = {
                     _status.value = I18n.t(ctx(), "麦克风被前台应用占用（你开了语音房麦克风）。语言房正确姿势：手机外放 + 听对方时关自己的麦，BiTrans 会自动恢复翻译对方的声音")
@@ -325,76 +352,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Streaming: decode the growing buffer, show/refresh a provisional caption.
-     *  Translation follows dynamically with throttling (only when text actually changed). */
-    private fun handlePartial(samples: FloatArray, partialEpoch: Long) {
-        viewModelScope.launch(Dispatchers.Default) {
-            val srcLang = TranslateConfig.sourceLang(ctx())
-            val (text, lang) = try {
-                AsrEngine.decode(ctx(), samples, srcLang)
-            } catch (t: Throwable) {
-                return@launch
-            }
-            if (text.isBlank()) return@launch
-            // STALE-PARTIAL GUARD: a final (or newer utterance) landed while this
-            // partial was decoding -> drop it instead of overwriting newer content
-            if (partialEpoch != partialCounter.get()) return@launch
-            var prevText = ""
-            var cap: Caption
-            captionsMutex.withLock {
-                val provisionalId = PROVISIONAL_ID
-                val existing = _captions.value.firstOrNull { it.id == provisionalId }
-                prevText = existing?.source ?: ""
-                cap = if (existing != null) {
-                    existing.copy(source = text, langTag = lang, target = "", pending = true)
-                } else {
-                    Caption(id = provisionalId, source = text, langTag = lang)
+    private data class Work(val pcm: FloatArray, val partial: Boolean, val overlap: Boolean, val epoch: Long)
+    private lateinit var work: Channel<Work>
+    private lateinit var worker: kotlinx.coroutines.Job
+    private val backlog = AtomicInteger()
+    private var stopping = false
+    private var failure: String? = null
+
+    private fun captureError(message: String) {
+        viewModelScope.launch {
+            failure = message
+            if (_listening.value && !stopping) toggleListening()
+        }
+    }
+
+    // Single producer (capture), single ordered decoder. Only previews are
+    // expendable. Close and drain the queue before offering to save history.
+    private fun enqueue(pcm: FloatArray, partial: Boolean, overlap: Boolean) {
+        if (partial && backlog.get() > 0) return
+        val epoch = if (partial) partialCounter.get() else partialCounter.incrementAndGet()
+        val count = backlog.incrementAndGet()
+        if (!work.trySend(Work(pcm, partial, overlap, epoch)).isSuccess) backlog.decrementAndGet()
+        if (count == 32) captureError("识别积压，已停止采集并保留排队语音")
+    }
+
+    private fun beginRecognition() {
+        failure = null
+        backlog.set(0)
+        work = Channel(Channel.UNLIMITED)
+        worker = viewModelScope.launch(Dispatchers.Default) {
+            val direction = Direction()
+            var previous = ""
+            for (item in work) {
+                try {
+                    val target = TranslateConfig.targetLang(ctx())
+                    val hint = if (target == BILINGUAL) "auto" else TranslateConfig.sourceLang(ctx())
+                    val (raw, tag) = AsrEngine.decode(ctx(), item.pcm, hint)
+                    if (item.partial && item.epoch != partialCounter.get()) continue
+                    val text = if (item.overlap) trimOverlap(previous, raw) else raw
+                    if (text.isBlank()) {
+                        if (!item.partial) captionsMutex.withLock {
+                            _captions.value = _captions.value.filter { it.id != PROVISIONAL_ID }
+                        }
+                        continue
+                    }
+                    val lang = if (target == BILINGUAL) direction.source(text, tag, !item.partial) else tag
+                    if (!item.partial) previous = text
+                    val cap = Caption(id = if (item.partial) PROVISIONAL_ID else newCaptionId(),
+                        source = text, langTag = lang)
+                    captionsMutex.withLock {
+                        val head = _captions.value.firstOrNull()
+                        if (item.partial && head?.id == PROVISIONAL_ID &&
+                            head.source == text && head.langTag == lang) return@withLock
+                        _captions.value = listOf(cap) + _captions.value.filter { it.id != PROVISIONAL_ID }
+                    }
+                    if (_captions.value.firstOrNull() !== cap) continue
+                    if (TranslateConfig.overlayEnabled(ctx()) && android.provider.Settings.canDrawOverlays(ctx())) {
+                        syncOverlay()
+                    } else if (!stopping && _listening.value) {
+                        com.samge.bitrans.listen.ListenService.updateCaption(ctx(), text, "")
+                    }
+                    translateCaption(cap, item.partial, target, hint)
+                } catch (e: Exception) {
+                    _status.value = "ASR: ${e.message}"
+                } finally {
+                    backlog.decrementAndGet()
                 }
-                _captions.value = listOf(cap) + _captions.value.filter { it.id != provisionalId }
             }
-            val overlayOk = TranslateConfig.overlayEnabled(ctx()) &&
-                android.provider.Settings.canDrawOverlays(ctx())
-            if (overlayOk) {
-                syncOverlay()
-            } else if (_listening.value) {
-                com.samge.bitrans.listen.ListenService.updateCaption(ctx(), text, "")
-            }
-            // translate partials too — but only when the text meaningfully changed
-            if (text != prevText) translateCaption(cap!!, isPartial = true)
         }
     }
 
-    private fun handleSegment(samples: FloatArray) {
-        if (samples.size < 16000 * 3 / 10) return // <0.3s noise
-        viewModelScope.launch(Dispatchers.Default) {
-            val srcLang = TranslateConfig.sourceLang(ctx())
-            val (text, lang) = try {
-                AsrEngine.decode(ctx(), samples, srcLang)
-            } catch (t: Throwable) {
-                _status.value = "ASR: ${t.message}"
-                return@launch
-            }
-            if (text.isBlank()) return@launch
-            // invalidate any in-flight partial decodes (they are stale now)
-            partialCounter.incrementAndGet()
-            val cap = Caption(id = newCaptionId(), source = text, langTag = lang)
-            captionsMutex.withLock {
-                _captions.value = listOf(cap) + _captions.value
-                    .filter { it.id != PROVISIONAL_ID }
-                    .take(199)
-            }
-            val overlayOk = TranslateConfig.overlayEnabled(ctx()) &&
-                android.provider.Settings.canDrawOverlays(ctx())
-            if (overlayOk) {
-                syncOverlay()
-            } else if (_listening.value) {
-                com.samge.bitrans.listen.ListenService.updateCaption(ctx(), text, "")
-            }
-            translateCaption(cap)
-        }
-    }
-
-    private fun translateCaption(cap: Caption, isPartial: Boolean = false) {
+    private fun translateCaption(cap: Caption, isPartial: Boolean = false,
+        target: String = TranslateConfig.targetLang(ctx()), sourceCode: String = TranslateConfig.sourceLang(ctx())) {
         // master switch: some users only want to see the original text
         if (!TranslateConfig.translationEnabled(ctx())) {
             viewModelScope.launch(Dispatchers.Default) {
@@ -407,8 +436,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val targetCode = TranslateConfig.targetLang(ctx())
-            val sourceCode = TranslateConfig.sourceLang(ctx())
+            val targetCode = if (target == BILINGUAL) {
+                if (cap.langTag == "ja") "zh" else "ja"
+            } else target
             val engine = TranslateConfig.currentEngine(ctx())
             val effectiveSource = if (sourceCode == "auto") cap.langTag else sourceCode
             val skip = effectiveSource == targetCode ||
@@ -423,7 +453,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val updated = _captions.value.map {
                     val slotMatches = when {
                         isPartial && cap.id == PROVISIONAL_ID ->
-                            it.id == PROVISIONAL_ID && it.source == cap.source
+                            it === cap
                         else -> it.id == cap.id
                     }
                     if (slotMatches) it.copy(target = translated, pending = false) else it
@@ -438,7 +468,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // notification-shade captions: fallback when overlay is blocked,
             // or when user runs backgrounded without the overlay
-            if (!overlayOk && _listening.value) {
+            if (!overlayOk && !stopping && _listening.value && _captions.value.firstOrNull()?.ts == cap.ts) {
                 com.samge.bitrans.listen.ListenService.updateCaption(ctx(), cap.source, translated)
             }
             result.onSuccess { t ->
@@ -457,7 +487,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val engine = TranslateConfig.currentEngine(ctx())
             val target = TranslateConfig.targetLang(ctx())
             val probe = "Hello world, this is a translation test."
-            val r = engine.translate(probe, "en", target)
+            val r = if (target == BILINGUAL) {
+                engine.translate("你好", "zh", "ja").mapCatching {
+                    it + " / " + engine.translate("こんにちは", "ja", "zh").getOrThrow()
+                }
+            } else engine.translate(probe, "en", target)
             r.onSuccess {
                 _status.value = format(I18n.t(ctx(), "自测通过({0}): {1}"), I18n.t(ctx(), engine.name), it)
             }.onFailure {
@@ -481,7 +515,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Mirror the main transcript (incl. in-flight partial, newest last) into the overlay. */
     private fun syncOverlay() {
-        val pairs = _captions.value
+        val pairs = _captions.value.take(10)
             .reversed()
             .map { it.source to it.target }
         com.samge.bitrans.overlay.OverlayService.sync(pairs)
@@ -720,9 +754,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateSettings(s: AppSettings) {
+        TranslateConfig.setSpeech(ctx(), s.speech)
         TranslateConfig.setEngineKind(ctx(), s.engineKind)
         TranslateConfig.setTargetLang(ctx(), s.target)
-        TranslateConfig.setSourceLang(ctx(), s.source)
+        TranslateConfig.setSourceLang(ctx(), if (s.target == BILINGUAL) "auto" else s.source)
         TranslateConfig.setLtEndpoint(ctx(), s.ltEndpoint)
         TranslateConfig.setLlmBaseUrl(ctx(), s.llmBase)
         TranslateConfig.setLlmModel(ctx(), s.llmModel)
@@ -793,6 +828,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadSettings(): AppSettings = AppSettings(
+        speech = TranslateConfig.speech(ctx()),
         engineKind = TranslateConfig.engineKind(ctx()),
         target = TranslateConfig.targetLang(ctx()),
         source = TranslateConfig.sourceLang(ctx()),
@@ -814,7 +850,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     override fun onCleared() {
-        mic?.stop()
+        mic?.let { listener ->
+            Thread { listener.stop() }.start()
+            com.samge.bitrans.listen.ListenService.stop(ctx())
+            if (_captureMode.value == "playback") com.samge.bitrans.listen.PlaybackCaptureService.stop(ctx())
+        }
         tts?.shutdown()
         // NOTE: do NOT AsrEngine.shutdown() here — on configuration change
         // (rotation) the ViewModel is destroyed and recreated; releasing the

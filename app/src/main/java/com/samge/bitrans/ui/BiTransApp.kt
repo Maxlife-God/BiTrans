@@ -51,6 +51,8 @@ import com.samge.bitrans.i18n.I18nState
 import com.samge.bitrans.i18n.format
 import com.samge.bitrans.i18n.t
 import com.samge.bitrans.translate.TargetLang
+import com.samge.bitrans.core.BILINGUAL
+import com.samge.bitrans.core.SpeechSettings
 import java.util.Locale
 
 // compact Apple-like metrics (Android-appropriate, not px conversions)
@@ -733,6 +735,7 @@ private fun FlowChips(
 private fun SettingsPane(vm: MainViewModel, cur: AppSettings, onEdits: (AppSettings) -> Unit) {
     val ctx = LocalContext.current
     var engine by remember { mutableStateOf(cur.engineKind) }
+    var speech by remember(cur.speech) { mutableStateOf(cur.speech) }
     var target by remember { mutableStateOf(cur.target) }
     var source by remember { mutableStateOf(cur.source) }
     var ltEndpoint by remember { mutableStateOf(cur.ltEndpoint) }
@@ -755,12 +758,12 @@ private fun SettingsPane(vm: MainViewModel, cur: AppSettings, onEdits: (AppSetti
     fun buildSettings() = AppSettings(
         engine, target, source, ltEndpoint, llmBase, llmModel, llmKey, noThink, tts,
         overlayOn, overlayW.toInt(), overlayFont.toInt(), overlayAlpha.toInt(),
-        overlayLines.toInt(), autoScroll, translateOn, appLang, cur.captureMode,
+        overlayLines.toInt(), autoScroll, translateOn, appLang, cur.captureMode, speech,
     )
 
     // keep the parent's "pending edits" current so back/gesture-exit saves the
     // LIVE values the user typed (not the previously persisted snapshot)
-    LaunchedEffect(engine, target, source, ltEndpoint, llmBase, llmModel, llmKey, noThink, tts, translateOn, overlayOn, overlayW, overlayFont, overlayAlpha, overlayLines, autoScroll, appLang) {
+    LaunchedEffect(speech, engine, target, source, ltEndpoint, llmBase, llmModel, llmKey, noThink, tts, translateOn, overlayOn, overlayW, overlayFont, overlayAlpha, overlayLines, autoScroll, appLang) {
         onEdits(buildSettings())
     }
 
@@ -784,19 +787,47 @@ private fun SettingsPane(vm: MainViewModel, cur: AppSettings, onEdits: (AppSetti
         Spacer(Modifier.height(8.dp))
 
         GroupCard(t("翻译方向"), openGroup == "direction", { openGroup = if (openGroup == "direction") "" else "direction" },
-            summary = "${if (source == "auto") t("自动") else source} → $target") {
+            summary = if (target == BILINGUAL) "中 ⇄ 日" else "${if (source == "auto") t("自动") else source} → $target") {
+            FilterChip(
+                selected = target == BILINGUAL,
+                onClick = {
+                    target = if (target == BILINGUAL) "zh" else BILINGUAL
+                    source = "auto"
+                    translateOn = true
+                },
+                label = { Text("中日双向互译") },
+            )
+            if (target == BILINGUAL) {
+                Text("自动识别，翻译方向限定为中文 ⇄ 日语。选择下方目标可恢复单向。", fontSize = 12.sp)
+            } else {
             Text(t("源语言（说出来的话）"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             FlowChips(
                 listOf("auto" to t("自动")) + TargetLang.entries.map { it.code to t(it.display) },
                 source,
             ) { source = it }
+            }
             Spacer(Modifier.height(8.dp))
             Text(t("目标语言（翻译成）"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             FlowChips(TargetLang.entries.map { it.code to t(it.display) }, target) { target = it }
         }
 
+        Spacer(Modifier.height(8.dp))
+        GroupCard("语音识别高级设置", openGroup == "speech",
+            { openGroup = if (openGroup == "speech") "" else "speech" },
+            summary = "SenseVoice · ${speech.silence} ms") {
+            Text("下次开始监听时生效。语种范围在「翻译方向」中选择。", fontSize = 12.sp)
+            SettingSlider("灵敏度 ${speech.sensitivity} · 轻声漏字可调高，噪声多可调低",
+                speech.sensitivity.toFloat(), 30f..70f, 7) { speech = speech.copy(sensitivity = it.toInt()) }
+            SettingSlider("静音断句 ${speech.silence} 毫秒 · 停顿被截断可调长",
+                speech.silence.toFloat(), 600f..1600f, 9) { speech = speech.copy(silence = it.toInt()) }
+            SettingSlider("最长单段 ${speech.maximum} 秒 · 调短可降低长句负载",
+                speech.maximum.toFloat(), 15f..25f, 9) { speech = speech.copy(maximum = it.toInt()) }
+            SettingSlider("最短语音 ${speech.minimum} 毫秒 · 短应答遗漏可调低",
+                speech.minimum.toFloat(), 80f..400f, 7) { speech = speech.copy(minimum = it.toInt()) }
+            TextButton(onClick = { speech = SpeechSettings() }) { Text("恢复识别默认值") }
+        }
         Spacer(Modifier.height(8.dp))
         GroupCard(t("翻译引擎"), openGroup == "engine", { openGroup = if (openGroup == "engine") "" else "engine" },
             summary = when (engine) { "mlkit" -> "ML Kit"; "libre" -> "LibreTranslate"; else -> "LLM" }) {
