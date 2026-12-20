@@ -35,11 +35,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.samge.bitrans"
+        applicationId = "com.samge.bitrans.zhja"
         minSdk = 24
         targetSdk = 35
-        versionCode = 26
-        versionName = "1.4.9"
+        versionCode = 27
+        versionName = "1.5.0-zhja"
         ndk {
             // physical arm64 phone only (Xiaomi HyperOS target); halves transfer size
             abiFilters += listOf("arm64-v8a")
