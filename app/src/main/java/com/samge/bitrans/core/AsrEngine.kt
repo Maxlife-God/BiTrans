@@ -1,3 +1,4 @@
+// Modified for the Maxlife-God/BiTrans Chinese-Japanese classroom edition.
 package com.samge.bitrans.core
 
 import android.content.Context

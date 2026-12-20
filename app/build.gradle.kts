@@ -1,3 +1,4 @@
+// Modified for the Maxlife-God/BiTrans Chinese-Japanese classroom edition.
 import java.util.Base64
 import java.io.FileInputStream
 import java.util.Properties

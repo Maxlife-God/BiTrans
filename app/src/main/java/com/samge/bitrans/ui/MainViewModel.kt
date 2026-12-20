@@ -1,3 +1,4 @@
+// Modified for the Maxlife-God/BiTrans Chinese-Japanese classroom edition.
 package com.samge.bitrans.ui
 
 import android.app.Application
@@ -10,6 +11,7 @@ import com.samge.bitrans.core.AsrEngine
 import com.samge.bitrans.core.MicListener
 import com.samge.bitrans.core.BILINGUAL
 import com.samge.bitrans.core.Direction
+import com.samge.bitrans.core.translationTarget
 import com.samge.bitrans.core.SpeechSettings
 import com.samge.bitrans.core.trimOverlap
 import kotlinx.coroutines.channels.Channel
@@ -176,7 +178,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshState()
-        initTts()
+        if (_settings.value.tts) initTts()
     }
 
     private fun ctx(): Context = getApplication()
@@ -438,9 +440,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val targetCode = if (target == BILINGUAL) {
-                if (cap.langTag == "ja") "zh" else "ja"
-            } else target
+            val targetCode = translationTarget(target, cap.langTag)
             val engine = TranslateConfig.currentEngine(ctx())
             val effectiveSource = if (sourceCode == "auto") cap.langTag else sourceCode
             val skip = effectiveSource == targetCode ||
@@ -772,6 +772,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         TranslateConfig.setLlmApiKey(ctx(), s.llmKey)
         TranslateConfig.setLlmNoThinkMode(ctx(), s.llmNoThink)
         TranslateConfig.setTtsEnabled(ctx(), s.tts)
+        if (s.tts && tts == null) initTts()
+        if (!s.tts) {
+            tts?.shutdown()
+            tts = null
+            ttsReady = false
+        }
         TranslateConfig.setOverlayEnabled(ctx(), s.overlayOn)
         TranslateConfig.setOverlayWidth(ctx(), s.overlayW)
         TranslateConfig.setOverlayFont(ctx(), s.overlayFont)

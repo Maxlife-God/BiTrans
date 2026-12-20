@@ -25,6 +25,12 @@ data class SpeechSettings(
     }
 }
 
+fun translationTarget(mode: String, source: String) = when {
+    mode != BILINGUAL -> mode
+    source == "ja" -> "zh"
+    else -> "ja"
+}
+
 class Direction {
     private var last: String? = null
 

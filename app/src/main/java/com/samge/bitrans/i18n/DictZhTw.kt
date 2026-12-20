@@ -1,3 +1,4 @@
+// Modified for the Maxlife-God/BiTrans Chinese-Japanese classroom edition.
 package com.samge.bitrans.i18n
 
 /** Traditional Chinese (Taiwan) dictionary: simplified source → traditional. */

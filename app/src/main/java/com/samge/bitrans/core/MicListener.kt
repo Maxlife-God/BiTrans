@@ -1,3 +1,4 @@
+// Modified for the Maxlife-God/BiTrans Chinese-Japanese classroom edition.
 package com.samge.bitrans.core
 
 import android.annotation.SuppressLint
@@ -38,7 +39,6 @@ class MicListener(
     @Volatile private var running = false
     private var thread: Thread? = null
 
-    @SuppressLint("MissingPermission")
     fun start() {
         if (running) return
         running = true
@@ -73,7 +73,11 @@ class MicListener(
         var record: AudioRecord? = null
         var usedSource = -1
         for (src in SOURCES) {
-            val r = AudioRecord(src, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
+            val r = try {
+                AudioRecord(src, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize)
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
             if (r.state == AudioRecord.STATE_INITIALIZED) {
                 record = r
                 usedSource = src

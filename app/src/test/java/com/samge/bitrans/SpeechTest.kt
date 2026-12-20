@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SpeechTest {
+    @Test fun routeBothWaysAndPreserveFixedTargets() {
+        assertEquals("ja", translationTarget(BILINGUAL, "zh"))
+        assertEquals("zh", translationTarget(BILINGUAL, "ja"))
+        assertEquals("ko", translationTarget("ko", "ja"))
+    }
+
     @Test fun mixedAndShortTurns() {
         val d = Direction()
         assertEquals("ja", d.source("今日はいい天気ですね", "zh", true))
